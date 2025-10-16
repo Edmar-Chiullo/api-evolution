@@ -1,0 +1,51 @@
+services:
+  # -------------------------------------------------------------------------
+  # 1. Serviço de Cache (Redis)
+  # O Redis é muito leve, mas é bom limitar, caso o cache cresça muito.
+  # -------------------------------------------------------------------------
+  redis:
+    image: redis:6-alpine
+    container_name: evolution_redis
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: '0.1'     # Limita a 10% de um núcleo de CPU
+          memory: 64M     # Limita a 64MB de Memória RAM
+        reservations:
+          cpus: '0.05'    # Garante 5% de um núcleo de CPU
+          memory: 32M     # Garante 32MB de Memória RAM
+
+  # -------------------------------------------------------------------------
+  # 2. Serviço da Evolution API
+  # Este é o serviço mais pesado. Os limites devem ser ajustados ao seu servidor.
+  # -------------------------------------------------------------------------
+  evolution-api:
+    image: atendai/evolution-api:latest # Use uma tag estável para produção
+    container_name: evo_api
+    restart: always
+    ports:
+      - "8080:8080" # Porta de acesso à API
+    env_file:
+      - .env
+    volumes:
+      # Mantém os dados da sessão (QR Code, etc.) persistentes no disco
+      - evolution_instances:/evolution/instances 
+    # Depende do Redis para iniciar
+    depends_on:
+      - redis 
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'     # Limita a 50% de um núcleo de CPU (pode ser necessário aumentar)
+          memory: 512M    # Limita a 512MB de Memória RAM (Ajuste de acordo com o nº de instâncias)
+        reservations:
+          cpus: '0.2'     # Garante 20% de um núcleo de CPU
+          memory: 256M    # Garante 256MB de Memória RAM
+    # Define um tempo limite suave. O container será reiniciado se exceder a memória reservada
+    mem_reservation: 256M
+
+# Define os volumes de dados persistentes
+volumes:
+  evolution_instances:
+    driver: local
